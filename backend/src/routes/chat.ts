@@ -19,9 +19,9 @@ router.post("/api/chat", async (req: Request<unknown, unknown, ChatRequestBody>,
   try {
     const provider = new OpenAIAdapter();
     const llmService = new LLMService(provider);
-    const reply = await llmService.askAlbedo(messages);
+    const response = await llmService.askAlbedo(messages);
 
-    res.status(200).json({ reply });
+    res.status(200).json(response);
   } catch (error) {
     console.error("/api/chat error:", error);
     res.status(500).json({ error: "Failed to generate response" });

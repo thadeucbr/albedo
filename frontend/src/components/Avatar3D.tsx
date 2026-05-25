@@ -7,18 +7,24 @@ import { VRM, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
 type Avatar3DProps = {
   isTalking?: boolean;
+  mood?: string;
 };
 
-export function Avatar3D({ isTalking = false }: Avatar3DProps) {
+export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number | null>(null);
   const vrmMixerRef = useRef<THREE.AnimationMixer | null>(null);
   const isTalkingRef = useRef(false);
   const wasTalkingRef = useRef(false);
+  const moodRef = useRef(mood);
 
   useEffect(() => {
     isTalkingRef.current = isTalking;
   }, [isTalking]);
+
+  useEffect(() => {
+    moodRef.current = mood;
+  }, [mood]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -110,19 +116,64 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
     let blinkUntil = 0;
     let nextBlinkTime = 2.5 + Math.random();
 
-    const applyBlink = (value: number) => {
+    const applyBlink = (value: number, baseBlink: number) => {
       const manager = currentVrm?.expressionManager ?? currentVrm?.blendShapeProxy;
       if (!manager || !("setValue" in manager)) {
         return;
       }
 
-      manager.setValue("blink", value);
-      manager.setValue("blink_l", value);
-      manager.setValue("blink_r", value);
-      manager.setValue("Blink", value);
+      const blinkValue = Math.min(1, value + baseBlink);
+      manager.setValue("blink", blinkValue);
+      manager.setValue("blink_l", blinkValue);
+      manager.setValue("blink_r", blinkValue);
+      manager.setValue("Blink", blinkValue);
     };
 
-    const applyBodyPose = (elapsed: number, talking: boolean) => {
+    const applyMood = (value: string) => {
+      const manager = currentVrm?.expressionManager ?? currentVrm?.blendShapeProxy;
+      if (!manager || !("setValue" in manager)) {
+        return;
+      }
+
+      const setExpression = (name: string, amount: number) => {
+        manager.setValue(name, amount);
+      };
+
+      setExpression("joy", 0);
+      setExpression("Joy", 0);
+      setExpression("angry", 0);
+      setExpression("Angry", 0);
+      setExpression("happy", 0);
+      setExpression("Happy", 0);
+
+      if (value === "happy") {
+        setExpression("joy", 0.7);
+        setExpression("Joy", 0.7);
+        setExpression("happy", 0.7);
+        setExpression("Happy", 0.7);
+      }
+
+      if (value === "angry") {
+        setExpression("angry", 0.7);
+        setExpression("Angry", 0.7);
+      }
+
+      if (value === "shy") {
+        setExpression("joy", 0.25);
+        setExpression("Joy", 0.25);
+        setExpression("happy", 0.25);
+        setExpression("Happy", 0.25);
+      }
+
+      if (value === "love") {
+        setExpression("joy", 0.85);
+        setExpression("Joy", 0.85);
+        setExpression("happy", 0.85);
+        setExpression("Happy", 0.85);
+      }
+    };
+
+    const applyBodyPose = (elapsed: number, talking: boolean, currentMood: string) => {
       if (!currentVrm?.humanoid) {
         return;
       }
@@ -134,15 +185,19 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
       const headNode = currentVrm.humanoid.getNormalizedBoneNode("head");
       const leftUpperArm = currentVrm.humanoid.getNormalizedBoneNode("leftUpperArm");
       const rightUpperArm = currentVrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+      const leftLowerArm = currentVrm.humanoid.getNormalizedBoneNode("leftLowerArm");
+      const rightLowerArm = currentVrm.humanoid.getNormalizedBoneNode("rightLowerArm");
+      const leftHand = currentVrm.humanoid.getNormalizedBoneNode("leftHand");
+      const rightHand = currentVrm.humanoid.getNormalizedBoneNode("rightHand");
 
       const breatheWave = Math.sin(time * 0.5);
       const heartWave = Math.sin(time * 2) * breatheWave;
       const baseSway = breatheWave * 0.01;
       const armFloatZ = heartWave * 0.005;
       const armFloatX = breatheWave * 0.01;
-      const headNod = talking ? Math.sin(time * 6.5) * 0.08 : 0;
-      const headShake = talking ? Math.sin(time * 9.2 + 1.1) * 0.05 : 0;
-      const neckTwist = talking ? Math.sin(time * 7.8 + 0.3) * 0.04 : 0;
+      const headNod = talking ? Math.sin(time * 6.5) * 0.04 : 0;
+      const headShake = talking ? Math.sin(time * 9.2 + 1.1) * 0.025 : 0;
+      const neckTwist = talking ? Math.sin(time * 7.8 + 0.3) * 0.02 : 0;
 
       if (leftUpperArm) {
         const base = baseRotations.get("leftUpperArm");
@@ -154,6 +209,24 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
         const base = baseRotations.get("rightUpperArm");
         rightUpperArm.rotation.z = 1.2 + armFloatZ;
         rightUpperArm.rotation.x = (base?.x ?? rightUpperArm.rotation.x) + armFloatX;
+      }
+
+      if (leftLowerArm) {
+        const base = baseRotations.get("leftLowerArm");
+        leftLowerArm.rotation.x = (base?.x ?? leftLowerArm.rotation.x) + 0.2;
+      }
+
+      if (rightLowerArm) {
+        const base = baseRotations.get("rightLowerArm");
+        rightLowerArm.rotation.x = (base?.x ?? rightLowerArm.rotation.x) + 0.2;
+      }
+
+      if (leftHand) {
+        leftHand.rotation.z = 0.2;
+      }
+
+      if (rightHand) {
+        rightHand.rotation.z = 0.2;
       }
 
       if (hipsNode) {
@@ -186,9 +259,50 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
         if (base) {
           headNode.rotation.x = base.x + headNod;
           headNode.rotation.y = base.y + headShake;
-          headNode.rotation.z = base.z;
+          headNode.rotation.z = base.z + (currentMood === "love" ? 0.1 : 0);
         }
       }
+
+      const fingerCurl = 0.1;
+      const fingerBones = [
+        "leftThumbProximal",
+        "leftThumbIntermediate",
+        "leftThumbDistal",
+        "leftIndexProximal",
+        "leftIndexIntermediate",
+        "leftIndexDistal",
+        "leftMiddleProximal",
+        "leftMiddleIntermediate",
+        "leftMiddleDistal",
+        "leftRingProximal",
+        "leftRingIntermediate",
+        "leftRingDistal",
+        "leftLittleProximal",
+        "leftLittleIntermediate",
+        "leftLittleDistal",
+        "rightThumbProximal",
+        "rightThumbIntermediate",
+        "rightThumbDistal",
+        "rightIndexProximal",
+        "rightIndexIntermediate",
+        "rightIndexDistal",
+        "rightMiddleProximal",
+        "rightMiddleIntermediate",
+        "rightMiddleDistal",
+        "rightRingProximal",
+        "rightRingIntermediate",
+        "rightRingDistal",
+        "rightLittleProximal",
+        "rightLittleIntermediate",
+        "rightLittleDistal",
+      ];
+
+      fingerBones.forEach((boneName) => {
+        const bone = currentVrm?.humanoid.getNormalizedBoneNode(boneName);
+        if (bone) {
+          bone.rotation.x = fingerCurl;
+        }
+      });
     };
 
     const clearMouthBlendshapes = () => {
@@ -214,7 +328,9 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
       const delta = clock.getDelta();
       const elapsed = clock.getElapsedTime();
       if (currentVrm) {
-        applyBodyPose(elapsed, isTalkingRef.current);
+        const currentMood = moodRef.current;
+        applyBodyPose(elapsed, isTalkingRef.current, currentMood);
+        applyMood(currentMood);
 
         if (elapsed >= nextBlinkTime) {
           blinkUntil = elapsed + 0.12;
@@ -222,7 +338,8 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
         }
 
         const blinkValue = elapsed <= blinkUntil ? 1 : 0;
-        applyBlink(blinkValue);
+        const baseBlink = currentMood === "shy" ? 0.25 : 0;
+        applyBlink(blinkValue, baseBlink);
 
         if (isTalkingRef.current) {
           applyTalkingBlendshapes(elapsed);

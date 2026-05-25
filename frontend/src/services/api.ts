@@ -1,5 +1,6 @@
 export type ChatApiResponse = {
   reply?: string;
+  mood?: string;
   error?: string;
 };
 
@@ -8,7 +9,12 @@ export type ChatMessagePayload = {
   content: string;
 };
 
-export async function sendMessageToAlbedo(messages: ChatMessagePayload[]): Promise<string> {
+export type ChatApiResult = {
+  reply: string;
+  mood: string;
+};
+
+export async function sendMessageToAlbedo(messages: ChatMessagePayload[]): Promise<ChatApiResult> {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error("Messages array is empty");
   }
@@ -37,5 +43,8 @@ export async function sendMessageToAlbedo(messages: ChatMessagePayload[]): Promi
     throw new Error("Empty response from server");
   }
 
-  return data.reply;
+  return {
+    reply: data.reply,
+    mood: data.mood ?? "neutral",
+  };
 }
