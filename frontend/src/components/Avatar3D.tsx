@@ -57,6 +57,15 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
         scene.add(vrm.scene);
         currentVrm = vrm;
 
+        const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
+        const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+        if (leftArm) {
+          leftArm.rotation.z = 1.2;
+        }
+        if (rightArm) {
+          rightArm.rotation.z = -1.2;
+        }
+
         const captureBase = (name: string) => {
           const node = vrm.humanoid?.getNormalizedBoneNode(name);
           if (node) {
@@ -155,46 +164,23 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
       }
     };
 
-    const setMouthBlendshapes = (values: Record<string, number>) => {
+    const clearMouthBlendshapes = () => {
       const manager = currentVrm?.expressionManager ?? currentVrm?.blendShapeProxy;
       if (!manager || !("setValue" in manager)) {
         return;
       }
 
-      Object.entries(values).forEach(([key, value]) => {
-        manager.setValue(key, value);
-      });
-    };
-
-    const clearMouthBlendshapes = () => {
-      setMouthBlendshapes({
-        aa: 0.0,
-        ee: 0.0,
-        ih: 0.0,
-        oh: 0.0,
-        ou: 0.0,
-        A: 0.0,
-        E: 0.0,
-        I: 0.0,
-        O: 0.0,
-        U: 0.0
-      });
+      manager.setValue("aa", 0.0);
     };
 
     const applyTalkingBlendshapes = (elapsed: number) => {
-      const mouthShapes = ["aa", "ee", "ih", "oh", "ou"] as const;
-      const index = Math.floor(elapsed * 18) % mouthShapes.length;
-      const intensity = 0.2 + Math.abs(Math.sin(elapsed * 14)) * 0.7;
-      const values: Record<string, number> = {
-        aa: 0.0,
-        ee: 0.0,
-        ih: 0.0,
-        oh: 0.0,
-        ou: 0.0
-      };
+      const manager = currentVrm?.expressionManager ?? currentVrm?.blendShapeProxy;
+      if (!manager || !("setValue" in manager)) {
+        return;
+      }
 
-      values[mouthShapes[index]] = intensity;
-      setMouthBlendshapes(values);
+      const mouthOpen = (Math.sin(elapsed * 15) + 1) / 2;
+      manager.setValue("aa", mouthOpen);
     };
 
     const animate = () => {
