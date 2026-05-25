@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader";
+import { mixamoVRMRigMap } from "../utils/mixamoVRMRigMap";
 
 const ALLOWED_MOODS = new Set(["neutral", "happy", "angry", "shy", "love"]);
 
@@ -100,57 +102,33 @@ export function useVRMAnimation(
 
     mixerRef.current = new THREE.AnimationMixer(vrm.scene);
 
-    const baseRotations = new Map<string, THREE.Euler>();
-    const captureBase = (name: string) => {
-      const node = vrm.humanoid?.getNormalizedBoneNode(name);
-      if (node) {
-        baseRotations.set(name, node.rotation.clone());
-      }
-    };
+    const loader = new FBXLoader();
+    loader.load("/animations/idle.fbx", (fbx) => {
+      const clip = fbx.animations[0];
+      const tracks: THREE.KeyframeTrack[] = [];
 
-    captureBase("hips");
-    captureBase("spine");
-    captureBase("neck");
-    captureBase("head");
+      clip.tracks.forEach((track) => {
+        const trackSplitted = track.name.split(".");
+        const mixamoBoneName = trackSplitted[0];
+        const vrmBoneName = mixamoVRMRigMap[mixamoBoneName];
 
-    const applyStaticPose = () => {
-      const leftUpperArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
-      const rightUpperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-      const leftLowerArm = vrm.humanoid.getNormalizedBoneNode("leftLowerArm");
-      const rightLowerArm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
-      const leftHand = vrm.humanoid.getNormalizedBoneNode("leftHand");
-      const rightHand = vrm.humanoid.getNormalizedBoneNode("rightHand");
+        if (vrmBoneName) {
+          const node = vrm.humanoid?.getNormalizedBoneNode(vrmBoneName as any);
+          if (node) {
+            track.name = node.name + "." + trackSplitted[1];
 
-      if (leftUpperArm) {
-        leftUpperArm.rotation.z = -1.2;
-      }
-      if (rightUpperArm) {
-        rightUpperArm.rotation.z = 1.2;
-      }
-      if (leftLowerArm) {
-        leftLowerArm.rotation.x = 0.2;
-      }
-      if (rightLowerArm) {
-        rightLowerArm.rotation.x = 0.2;
-      }
-      if (leftHand) {
-        leftHand.rotation.z = 0.1;
-        leftHand.rotation.y = 0.15;
-      }
-      if (rightHand) {
-        rightHand.rotation.z = -0.1;
-        rightHand.rotation.y = -0.15;
-      }
-    };
+            if (vrmBoneName === "hips" && track.name.endsWith(".position")) {
+              // Ignore hips position to prevent sinking
+            } else {
+              tracks.push(track);
+            }
+          }
+        }
+      });
 
-    applyStaticPose();
-
-    captureBase("leftUpperArm");
-    captureBase("rightUpperArm");
-    captureBase("leftLowerArm");
-    captureBase("rightLowerArm");
-    captureBase("leftHand");
-    captureBase("rightHand");
+      const retargetedClip = new THREE.AnimationClip(clip.name, clip.duration, tracks);
+      mixerRef.current?.clipAction(retargetedClip).play();
+    });
 
     const clock = new THREE.Clock();
     let frameId: number | null = null;
@@ -232,90 +210,11 @@ export function useVRMAnimation(
 
     applyMoodRef.current = applyMood;
 
-    const applyBodyPose = (elapsed: number, talking: boolean, currentMood: string) => {
-      const time = elapsed;
-      const hipsNode = vrm.humanoid.getNormalizedBoneNode("hips");
-      const spineNode = vrm.humanoid.getNormalizedBoneNode("spine");
-      const neckNode = vrm.humanoid.getNormalizedBoneNode("neck");
-      const headNode = vrm.humanoid.getNormalizedBoneNode("head");
-      const leftUpperArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
-      const rightUpperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-      const leftLowerArm = vrm.humanoid.getNormalizedBoneNode("leftLowerArm");
-      const rightLowerArm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
-
-      const breatheWave = Math.sin(time * 0.5);
-      const heartWave = Math.sin(time * 2) * breatheWave;
-      const baseSway = breatheWave * 0.01;
-      const armFloatZ = heartWave * 0.005;
-      const armFloatX = breatheWave * 0.01;
-      const headNod = talking ? Math.sin(time * 6.5) * 0.04 : 0;
-      const headShake = talking ? Math.sin(time * 9.2 + 1.1) * 0.025 : 0;
-      const neckTwist = talking ? Math.sin(time * 7.8 + 0.3) * 0.02 : 0;
-
-      if (leftUpperArm) {
-        const base = baseRotations.get("leftUpperArm");
-        leftUpperArm.rotation.z = -1.2 + armFloatZ;
-        leftUpperArm.rotation.x = (base?.x ?? leftUpperArm.rotation.x) + armFloatX;
-      }
-
-      if (rightUpperArm) {
-        const base = baseRotations.get("rightUpperArm");
-        rightUpperArm.rotation.z = 1.2 + armFloatZ;
-        rightUpperArm.rotation.x = (base?.x ?? rightUpperArm.rotation.x) + armFloatX;
-      }
-
-      if (leftLowerArm) {
-        const base = baseRotations.get("leftLowerArm");
-        leftLowerArm.rotation.x = (base?.x ?? leftLowerArm.rotation.x) + 0.2;
-      }
-
-      if (rightLowerArm) {
-        const base = baseRotations.get("rightLowerArm");
-        rightLowerArm.rotation.x = (base?.x ?? rightLowerArm.rotation.x) + 0.2;
-      }
-
-      if (hipsNode) {
-        const base = baseRotations.get("hips");
-        if (base) {
-          hipsNode.rotation.y = base.y + baseSway;
-          hipsNode.rotation.z = base.z + baseSway;
-        }
-      }
-
-      if (spineNode) {
-        const base = baseRotations.get("spine");
-        if (base) {
-          spineNode.rotation.y = base.y + baseSway;
-          spineNode.rotation.z = base.z + baseSway;
-        }
-      }
-
-      if (neckNode) {
-        const base = baseRotations.get("neck");
-        if (base) {
-          neckNode.rotation.x = base.x + headNod * 0.4;
-          neckNode.rotation.y = base.y + neckTwist + headShake * 0.4;
-          neckNode.rotation.z = base.z;
-        }
-      }
-
-      if (headNode) {
-        const base = baseRotations.get("head");
-        if (base) {
-          headNode.rotation.x = base.x + headNod;
-          headNode.rotation.y = base.y + headShake;
-          headNode.rotation.z = base.z + (currentMood === "love" ? 0.1 : 0);
-        }
-      }
-
-    };
-
     const animate = () => {
       const delta = clock.getDelta();
       const elapsed = clock.getElapsedTime();
       const currentMood = moodRef.current;
 
-      applyBodyPose(elapsed, isTalkingRef.current, currentMood);
       applyMood(currentMood);
 
       if (elapsed >= nextBlinkTime) {
