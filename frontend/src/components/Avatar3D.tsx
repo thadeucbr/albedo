@@ -10,6 +10,8 @@ type Avatar3DProps = {
   mood?: string;
 };
 
+const FINGER_NAMES = ["Thumb", "Index", "Middle", "Ring", "Little"];
+
 export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -17,6 +19,7 @@ export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps)
   const isTalkingRef = useRef(false);
   const wasTalkingRef = useRef(false);
   const moodRef = useRef(mood);
+  const lastMoodRef = useRef<string | null>(null);
 
   useEffect(() => {
     isTalkingRef.current = isTalking;
@@ -135,41 +138,53 @@ export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps)
         return;
       }
 
+      if (lastMoodRef.current !== value) {
+        console.log("Mood aplicado:", value);
+        lastMoodRef.current = value;
+      }
+
       const setExpression = (name: string, amount: number) => {
         manager.setValue(name, amount);
       };
 
-      setExpression("joy", 0);
-      setExpression("Joy", 0);
-      setExpression("angry", 0);
-      setExpression("Angry", 0);
-      setExpression("happy", 0);
-      setExpression("Happy", 0);
+      const expressionSources = manager as unknown as {
+        expressionMap?: Record<string, unknown>;
+        expressions?: Record<string, unknown>;
+      };
+      const expressionKeys = Object.keys(
+        expressionSources.expressionMap ?? expressionSources.expressions ?? {}
+      );
+
+      expressionKeys.forEach((key) => {
+        setExpression(key, 0.0);
+      });
 
       if (value === "happy") {
-        setExpression("joy", 0.7);
-        setExpression("Joy", 0.7);
-        setExpression("happy", 0.7);
-        setExpression("Happy", 0.7);
+        setExpression("joy", 1.0);
+        setExpression("Joy", 1.0);
+        setExpression("happy", 1.0);
+        setExpression("Happy", 1.0);
       }
 
       if (value === "angry") {
-        setExpression("angry", 0.7);
-        setExpression("Angry", 0.7);
+        setExpression("angry", 1.0);
+        setExpression("Angry", 1.0);
+        setExpression("blink", 0.3);
+        setExpression("Blink", 0.3);
       }
 
       if (value === "shy") {
-        setExpression("joy", 0.25);
-        setExpression("Joy", 0.25);
-        setExpression("happy", 0.25);
-        setExpression("Happy", 0.25);
+        setExpression("joy", 1.0);
+        setExpression("Joy", 1.0);
+        setExpression("happy", 1.0);
+        setExpression("Happy", 1.0);
       }
 
       if (value === "love") {
-        setExpression("joy", 0.85);
-        setExpression("Joy", 0.85);
-        setExpression("happy", 0.85);
-        setExpression("Happy", 0.85);
+        setExpression("joy", 1.0);
+        setExpression("Joy", 1.0);
+        setExpression("happy", 1.0);
+        setExpression("Happy", 1.0);
       }
     };
 
@@ -222,11 +237,13 @@ export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps)
       }
 
       if (leftHand) {
-        leftHand.rotation.z = 0.2;
+        leftHand.rotation.z = 0;
+        leftHand.rotation.y = 0.05;
       }
 
       if (rightHand) {
-        rightHand.rotation.z = 0.2;
+        rightHand.rotation.z = 0;
+        rightHand.rotation.y = -0.05;
       }
 
       if (hipsNode) {
@@ -263,45 +280,25 @@ export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps)
         }
       }
 
-      const fingerCurl = 0.1;
-      const fingerBones = [
-        "leftThumbProximal",
-        "leftThumbIntermediate",
-        "leftThumbDistal",
-        "leftIndexProximal",
-        "leftIndexIntermediate",
-        "leftIndexDistal",
-        "leftMiddleProximal",
-        "leftMiddleIntermediate",
-        "leftMiddleDistal",
-        "leftRingProximal",
-        "leftRingIntermediate",
-        "leftRingDistal",
-        "leftLittleProximal",
-        "leftLittleIntermediate",
-        "leftLittleDistal",
-        "rightThumbProximal",
-        "rightThumbIntermediate",
-        "rightThumbDistal",
-        "rightIndexProximal",
-        "rightIndexIntermediate",
-        "rightIndexDistal",
-        "rightMiddleProximal",
-        "rightMiddleIntermediate",
-        "rightMiddleDistal",
-        "rightRingProximal",
-        "rightRingIntermediate",
-        "rightRingDistal",
-        "rightLittleProximal",
-        "rightLittleIntermediate",
-        "rightLittleDistal",
-      ];
+      const fingerCurl = 0.2;
+      const fingerSegments = ["Proximal", "Intermediate"];
 
-      fingerBones.forEach((boneName) => {
-        const bone = currentVrm?.humanoid.getNormalizedBoneNode(boneName);
-        if (bone) {
-          bone.rotation.x = fingerCurl;
-        }
+      FINGER_NAMES.forEach((finger) => {
+        fingerSegments.forEach((segment) => {
+          const leftBone = currentVrm?.humanoid.getNormalizedBoneNode(
+            `left${finger}${segment}`
+          );
+          if (leftBone) {
+            leftBone.rotation.z = fingerCurl;
+          }
+
+          const rightBone = currentVrm?.humanoid.getNormalizedBoneNode(
+            `right${finger}${segment}`
+          );
+          if (rightBone) {
+            rightBone.rotation.z = -fingerCurl;
+          }
+        });
       });
     };
 
@@ -338,7 +335,8 @@ export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps)
         }
 
         const blinkValue = elapsed <= blinkUntil ? 1 : 0;
-        const baseBlink = currentMood === "shy" ? 0.25 : 0;
+        const baseBlink =
+          currentMood === "shy" ? 0.35 : currentMood === "angry" ? 0.2 : 0;
         applyBlink(blinkValue, baseBlink);
 
         if (isTalkingRef.current) {
