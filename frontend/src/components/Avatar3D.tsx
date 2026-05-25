@@ -26,8 +26,8 @@ export function Avatar3D({ isTalking = false, mood = "neutral", audioData }: Ava
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(0, 1.4, 2.15);
-    camera.lookAt(0, 1.3, 0);
+    camera.position.set(0, 0.9, 2.5);
+    camera.lookAt(0, 0.7, 0);
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
