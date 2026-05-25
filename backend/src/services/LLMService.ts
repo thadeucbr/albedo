@@ -23,12 +23,16 @@ const parseLLMJson = (raw: string): LLMJsonResponse => {
   const trimmed = raw.trim();
   const tryParse = (value: string) => JSON.parse(value) as unknown;
 
+  const cleaned = trimmed.replace(/```(?:json)?/gi, "").trim();
+  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+  const candidate = jsonMatch ? jsonMatch[0].trim() : cleaned;
+
   let parsed: unknown;
   try {
-    parsed = tryParse(trimmed);
+    parsed = tryParse(candidate);
   } catch {
     try {
-      parsed = tryParse(trimmed.replace(/'/g, '"'));
+      parsed = tryParse(candidate.replace(/'/g, '"'));
     } catch {
       return { reply: trimmed, mood: "neutral" };
     }

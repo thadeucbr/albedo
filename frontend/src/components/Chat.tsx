@@ -10,11 +10,10 @@ type ChatMessage = {
 };
 
 type ChatProps = {
-  onTalkingStateChange?: (isTalking: boolean) => void;
-  onMoodChange?: (mood: string) => void;
+  onTalkingStateChange?: (isTalking: boolean, mood?: string) => void;
 };
 
-export function Chat({ onTalkingStateChange, onMoodChange }: ChatProps) {
+export function Chat({ onTalkingStateChange }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -76,7 +75,6 @@ export function Chat({ onTalkingStateChange, onMoodChange }: ChatProps) {
     try {
       const payload = nextHistory.map(({ role, content }) => ({ role, content }));
       const { reply, mood } = await sendMessageToAlbedo(payload);
-      onMoodChange?.(mood);
       const albedoId = createMessageId();
       setMessages((prev) => [
         ...prev,
@@ -85,7 +83,7 @@ export function Chat({ onTalkingStateChange, onMoodChange }: ChatProps) {
 
       const characters = reply.split("");
       let index = 0;
-      onTalkingStateChange?.(true);
+      onTalkingStateChange?.(true, mood);
       typingRef.current.messageId = albedoId;
       typingRef.current.timer = setInterval(() => {
         index += 1;

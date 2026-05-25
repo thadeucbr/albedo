@@ -14,7 +14,9 @@ export type ChatApiResult = {
   mood: string;
 };
 
-export async function sendMessageToAlbedo(messages: ChatMessagePayload[]): Promise<ChatApiResult> {
+export async function sendMessageToAlbedo(
+  messages: ChatMessagePayload[]
+): Promise<{ reply: string; mood: string }> {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error("Messages array is empty");
   }

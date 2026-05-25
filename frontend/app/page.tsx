@@ -15,7 +15,14 @@ export default function HomePage() {
           <Avatar3D isTalking={isAlbedoTalking} mood={albedoMood} />
         </section>
         <div className="flex items-center justify-center">
-          <Chat onTalkingStateChange={setIsAlbedoTalking} onMoodChange={setAlbedoMood} />
+          <Chat
+            onTalkingStateChange={(isTalking, currentMood) => {
+              setIsAlbedoTalking(isTalking);
+              if (currentMood) {
+                setAlbedoMood(currentMood);
+              }
+            }}
+          />
         </div>
       </div>
     </main>
