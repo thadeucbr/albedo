@@ -61,15 +61,20 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
 
     stopTypewriter();
 
-    setMessages((prev) => [
-      ...prev,
-      { id: createMessageId(), role: "user", content: trimmed }
-    ]);
+    const userMessage: ChatMessage = {
+      id: createMessageId(),
+      role: "user",
+      content: trimmed,
+    };
+    const nextHistory = [...messages, userMessage];
+
+    setMessages(nextHistory);
     setInput("");
     setIsLoading(true);
 
     try {
-      const reply = await sendMessageToAlbedo(trimmed);
+      const payload = nextHistory.map(({ role, content }) => ({ role, content }));
+      const reply = await sendMessageToAlbedo(payload);
       const albedoId = createMessageId();
       setMessages((prev) => [
         ...prev,

@@ -3,10 +3,14 @@ export type ChatApiResponse = {
   error?: string;
 };
 
-export async function sendMessageToAlbedo(message: string): Promise<string> {
-  const trimmed = message.trim();
-  if (!trimmed) {
-    throw new Error("Message is empty");
+export type ChatMessagePayload = {
+  role: string;
+  content: string;
+};
+
+export async function sendMessageToAlbedo(messages: ChatMessagePayload[]): Promise<string> {
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new Error("Messages array is empty");
   }
 
   const response = await fetch("http://localhost:3991/api/chat", {
@@ -14,7 +18,7 @@ export async function sendMessageToAlbedo(message: string): Promise<string> {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ message: trimmed }),
+    body: JSON.stringify({ messages }),
   });
 
   let data: ChatApiResponse | null = null;

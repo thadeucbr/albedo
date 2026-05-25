@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { ILLMProvider, LLMProviderError } from "../types/llm";
+import { ILLMProvider, LLMMessage, LLMProviderError } from "../types/llm";
 
 export class AnthropicAdapter implements ILLMProvider {
   private readonly client: Anthropic;
@@ -15,12 +15,17 @@ export class AnthropicAdapter implements ILLMProvider {
     this.model = process.env.ANTHROPIC_MODEL ?? "claude-3-5-sonnet-20240620";
   }
 
-  async generateResponse(prompt: string, systemPrompt?: string): Promise<string> {
+  async generateResponse(messages: LLMMessage[], systemPrompt?: string): Promise<string> {
     try {
+      const normalizedMessages = messages.map((message) => ({
+        role: this.normalizeRole(message.role),
+        content: message.content,
+      }));
+
       const response = await this.client.messages.create({
         model: this.model,
         max_tokens: 300,
-        messages: [{ role: "user", content: prompt }],
+        messages: normalizedMessages,
         system: systemPrompt,
       });
 
@@ -34,5 +39,13 @@ export class AnthropicAdapter implements ILLMProvider {
       console.error("AnthropicAdapter error:", error);
       throw new LLMProviderError("Anthropic request failed", error);
     }
+  }
+
+  private normalizeRole(role: string): "user" | "assistant" {
+    if (role === "assistant" || role === "albedo") {
+      return "assistant";
+    }
+
+    return "user";
   }
 }

@@ -1,5 +1,10 @@
+export type LLMMessage = {
+  role: string;
+  content: string;
+};
+
 export interface ILLMProvider {
-  generateResponse(prompt: string, systemPrompt?: string): Promise<string>;
+  generateResponse(messages: LLMMessage[], systemPrompt?: string): Promise<string>;
 }
 
 export class LLMProviderError extends Error {

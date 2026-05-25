@@ -1,24 +1,25 @@
 import { Router, Request, Response } from "express";
 import { OpenAIAdapter } from "../adapters/OpenAIAdapter";
 import { LLMService } from "../services/LLMService";
+import type { LLMMessage } from "../types/llm";
 
 type ChatRequestBody = {
-  message?: string;
+  messages?: LLMMessage[];
 };
 
 const router = Router();
 
 router.post("/api/chat", async (req: Request<unknown, unknown, ChatRequestBody>, res: Response) => {
-  const message = req.body.message?.trim();
-  if (!message) {
-    res.status(400).json({ error: "Message is required" });
+  const { messages } = req.body;
+  if (!Array.isArray(messages) || messages.length === 0) {
+    res.status(400).json({ error: "Messages array is required" });
     return;
   }
 
   try {
     const provider = new OpenAIAdapter();
     const llmService = new LLMService(provider);
-    const reply = await llmService.askAlbedo(message);
+    const reply = await llmService.askAlbedo(messages);
 
     res.status(200).json({ reply });
   } catch (error) {
