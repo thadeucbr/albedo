@@ -255,6 +255,19 @@ export function useVRMAnimation(
         manager.setValue("aa", currentMouthOpen * capMouth);
       }
 
+      fbxMixerRef.current?.update(delta);
+      if (fbxSceneRef.current && vrm) {
+        Object.keys(mixamoVRMRigMap).forEach((mixamoBoneName) => {
+          const vrmBoneName = mixamoVRMRigMap[mixamoBoneName];
+          const fbxNode = fbxSceneRef.current!.getObjectByName(mixamoBoneName);
+          const vrmNode = vrm.humanoid?.getNormalizedBoneNode(vrmBoneName as any);
+          
+          if (fbxNode && vrmNode) {
+            vrmNode.quaternion.copy(fbxNode.quaternion);
+          }
+        });
+      }
+
       mixerRef.current?.update(delta);
       vrm.update(delta);
 
