@@ -2,8 +2,6 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
 
-const FINGER_NAMES = ["Index", "Middle", "Ring", "Little"];
-
 const ALLOWED_MOODS = new Set(["neutral", "happy", "angry", "shy", "love"]);
 
 const normalizeMood = (value: string) => (ALLOWED_MOODS.has(value) ? value : "neutral");
@@ -13,6 +11,9 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
   const isTalkingRef = useRef(isTalking);
   const moodRef = useRef(mood);
   const lastMoodRef = useRef<string | null>(null);
+  const applyMoodRef = useRef<((value: string) => void) | null>(null);
+  const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasTalkingRef = useRef(false);
 
   useEffect(() => {
     isTalkingRef.current = isTalking;
@@ -21,6 +22,35 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
   useEffect(() => {
     moodRef.current = normalizeMood(mood);
   }, [mood]);
+
+  useEffect(() => {
+    if (isTalking) {
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+        resetTimeoutRef.current = null;
+      }
+      wasTalkingRef.current = true;
+      return;
+    }
+
+    if (!wasTalkingRef.current) {
+      return;
+    }
+
+    resetTimeoutRef.current = setTimeout(() => {
+      moodRef.current = "neutral";
+      applyMoodRef.current?.("neutral");
+      resetTimeoutRef.current = null;
+    }, 3500);
+    wasTalkingRef.current = false;
+
+    return () => {
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+        resetTimeoutRef.current = null;
+      }
+    };
+  }, [isTalking]);
 
   useEffect(() => {
     if (!vrm?.humanoid) {
@@ -41,6 +71,39 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
     captureBase("spine");
     captureBase("neck");
     captureBase("head");
+
+    const applyStaticPose = () => {
+      const leftUpperArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
+      const rightUpperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+      const leftLowerArm = vrm.humanoid.getNormalizedBoneNode("leftLowerArm");
+      const rightLowerArm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
+      const leftHand = vrm.humanoid.getNormalizedBoneNode("leftHand");
+      const rightHand = vrm.humanoid.getNormalizedBoneNode("rightHand");
+
+      if (leftUpperArm) {
+        leftUpperArm.rotation.z = -1.2;
+      }
+      if (rightUpperArm) {
+        rightUpperArm.rotation.z = 1.2;
+      }
+      if (leftLowerArm) {
+        leftLowerArm.rotation.x = 0.2;
+      }
+      if (rightLowerArm) {
+        rightLowerArm.rotation.x = 0.2;
+      }
+      if (leftHand) {
+        leftHand.rotation.z = 0.1;
+        leftHand.rotation.y = 0.15;
+      }
+      if (rightHand) {
+        rightHand.rotation.z = -0.1;
+        rightHand.rotation.y = -0.15;
+      }
+    };
+
+    applyStaticPose();
+
     captureBase("leftUpperArm");
     captureBase("rightUpperArm");
     captureBase("leftLowerArm");
@@ -95,10 +158,10 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
       });
 
       if (normalizedMood === "happy") {
-        setExpression("joy", 1.0);
-        setExpression("Joy", 1.0);
-        setExpression("happy", 1.0);
-        setExpression("Happy", 1.0);
+        setExpression("joy", 0.75);
+        setExpression("Joy", 0.75);
+        setExpression("happy", 0.85);
+        setExpression("Happy", 0.85);
       }
 
       if (normalizedMood === "angry") {
@@ -109,21 +172,23 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
       }
 
       if (normalizedMood === "shy") {
-        setExpression("joy", 1.0);
-        setExpression("Joy", 1.0);
-        setExpression("happy", 1.0);
-        setExpression("Happy", 1.0);
-        setExpression("blink", 0.4);
-        setExpression("Blink", 0.4);
+        setExpression("joy", 0.65);
+        setExpression("Joy", 0.65);
+        setExpression("happy", 0.75);
+        setExpression("Happy", 0.75);
+        setExpression("blink", 0.45);
+        setExpression("Blink", 0.45);
       }
 
       if (normalizedMood === "love") {
-        setExpression("joy", 1.0);
-        setExpression("Joy", 1.0);
-        setExpression("happy", 1.0);
-        setExpression("Happy", 1.0);
+        setExpression("joy", 0.7);
+        setExpression("Joy", 0.7);
+        setExpression("happy", 0.9);
+        setExpression("Happy", 0.9);
       }
     };
+
+    applyMoodRef.current = applyMood;
 
     const applyBodyPose = (elapsed: number, talking: boolean, currentMood: string) => {
       const time = elapsed;
@@ -135,8 +200,6 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
       const rightUpperArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
       const leftLowerArm = vrm.humanoid.getNormalizedBoneNode("leftLowerArm");
       const rightLowerArm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
-      const leftHand = vrm.humanoid.getNormalizedBoneNode("leftHand");
-      const rightHand = vrm.humanoid.getNormalizedBoneNode("rightHand");
 
       const breatheWave = Math.sin(time * 0.5);
       const heartWave = Math.sin(time * 2) * breatheWave;
@@ -169,15 +232,6 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
         rightLowerArm.rotation.x = (base?.x ?? rightLowerArm.rotation.x) + 0.2;
       }
 
-      if (leftHand) {
-        leftHand.rotation.z = 0.15;
-        leftHand.rotation.y = 0.2;
-      }
-
-      if (rightHand) {
-        rightHand.rotation.z = -0.15;
-        rightHand.rotation.y = -0.2;
-      }
 
       if (hipsNode) {
         const base = baseRotations.get("hips");
@@ -213,18 +267,6 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
         }
       }
 
-      const fingerCurl = 0.2;
-      FINGER_NAMES.forEach((finger) => {
-        const leftBone = vrm.humanoid.getNormalizedBoneNode(`left${finger}Proximal`);
-        if (leftBone) {
-          leftBone.rotation.z = fingerCurl;
-        }
-
-        const rightBone = vrm.humanoid.getNormalizedBoneNode(`right${finger}Proximal`);
-        if (rightBone) {
-          rightBone.rotation.z = -fingerCurl;
-        }
-      });
     };
 
     const clearMouthBlendshapes = () => {
@@ -236,14 +278,15 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
       manager.setValue("aa", 0.0);
     };
 
-    const applyTalkingBlendshapes = (elapsed: number) => {
+    const applyTalkingBlendshapes = (elapsed: number, currentMood: string) => {
       const manager = vrm.expressionManager ?? vrm.blendShapeProxy;
       if (!manager || !("setValue" in manager)) {
         return;
       }
 
       const mouthOpen = (Math.sin(elapsed * 15) + 1) / 2;
-      manager.setValue("aa", mouthOpen);
+      const capMouth = ["happy", "love", "shy"].includes(currentMood) ? 0.5 : 1;
+      manager.setValue("aa", mouthOpen * capMouth);
     };
 
     const animate = () => {
@@ -265,7 +308,7 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
       applyBlink(blinkValue, baseBlink);
 
       if (isTalkingRef.current) {
-        applyTalkingBlendshapes(elapsed);
+        applyTalkingBlendshapes(elapsed, currentMood);
       } else {
         clearMouthBlendshapes();
       }
