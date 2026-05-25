@@ -59,11 +59,19 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
 
         const leftArm = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
         const rightArm = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
+        const leftForearm = vrm.humanoid.getNormalizedBoneNode("leftLowerArm");
+        const rightForearm = vrm.humanoid.getNormalizedBoneNode("rightLowerArm");
         if (leftArm) {
-          leftArm.rotation.z = 1.2;
+          leftArm.rotation.z = -1.2;
         }
         if (rightArm) {
-          rightArm.rotation.z = -1.2;
+          rightArm.rotation.z = 1.2;
+        }
+        if (leftForearm) {
+          leftForearm.rotation.x = 0.25;
+        }
+        if (rightForearm) {
+          rightForearm.rotation.x = 0.25;
         }
 
         const captureBase = (name: string) => {
