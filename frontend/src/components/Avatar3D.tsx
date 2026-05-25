@@ -127,119 +127,59 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
         return;
       }
 
+      const time = elapsed;
       const hipsNode = currentVrm.humanoid.getNormalizedBoneNode("hips");
       const spineNode = currentVrm.humanoid.getNormalizedBoneNode("spine");
-      const chestNode =
-        currentVrm.humanoid.getNormalizedBoneNode("upperChest") ??
-        currentVrm.humanoid.getNormalizedBoneNode("chest");
       const neckNode = currentVrm.humanoid.getNormalizedBoneNode("neck");
       const headNode = currentVrm.humanoid.getNormalizedBoneNode("head");
-      const leftShoulder = currentVrm.humanoid.getNormalizedBoneNode("leftShoulder");
-      const rightShoulder = currentVrm.humanoid.getNormalizedBoneNode("rightShoulder");
       const leftUpperArm = currentVrm.humanoid.getNormalizedBoneNode("leftUpperArm");
       const rightUpperArm = currentVrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-      const leftLowerArm = currentVrm.humanoid.getNormalizedBoneNode("leftLowerArm");
-      const rightLowerArm = currentVrm.humanoid.getNormalizedBoneNode("rightLowerArm");
 
-      const basePose = Math.sin(elapsed * 0.5) * 0.1;
-      const sway = Math.sin(elapsed * 0.6 + 1.4) * 0.03;
-      const counterSway = Math.cos(elapsed * 0.6) * 0.02;
-      const headDrift = Math.sin(elapsed * 0.7 + 0.9) * 0.05;
-      const neckDrift = Math.sin(elapsed * 0.65 + 0.4) * 0.04;
-      const armFloat = Math.sin(elapsed * 0.55 + 1.8) * 0.12;
-      const forearmFloat = Math.sin(elapsed * 0.7 + 2.2) * 0.06;
+      const baseSway = Math.sin(time * 0.5) * 0.02;
+      const armFloat = Math.sin(time) * 0.05;
+      const headNod = talking ? Math.sin(time * 6.5) * 0.08 : 0;
+      const headShake = talking ? Math.sin(time * 9.2 + 1.1) * 0.05 : 0;
+      const neckTwist = talking ? Math.sin(time * 7.8 + 0.3) * 0.04 : 0;
 
-      const headNod = talking ? Math.sin(elapsed * 6.5) * 0.08 : 0;
-      const headShake = talking ? Math.sin(elapsed * 9.2 + 1.1) * 0.05 : 0;
-      const shoulderPulse = talking ? Math.sin(elapsed * 10.5 + 0.7) * 0.06 : 0;
-      const neckTwist = talking ? Math.sin(elapsed * 7.8 + 0.3) * 0.04 : 0;
+      if (leftUpperArm) {
+        leftUpperArm.rotation.z = -1.2 + armFloat;
+      }
+
+      if (rightUpperArm) {
+        rightUpperArm.rotation.z = 1.2 + armFloat;
+      }
 
       if (hipsNode) {
         const base = baseRotations.get("hips");
         if (base) {
-          hipsNode.rotation.x = base.x + basePose * 0.15;
-          hipsNode.rotation.y = base.y + counterSway;
-          hipsNode.rotation.z = base.z + sway * 0.35;
+          hipsNode.rotation.y = base.y + baseSway;
+          hipsNode.rotation.z = base.z + baseSway;
         }
       }
 
       if (spineNode) {
         const base = baseRotations.get("spine");
         if (base) {
-          spineNode.rotation.x = base.x + basePose * 0.25;
-          spineNode.rotation.z = base.z + sway * 0.25;
-        }
-      }
-
-      if (chestNode) {
-        const base =
-          baseRotations.get("upperChest") ??
-          baseRotations.get("chest");
-        if (base) {
-          chestNode.rotation.x = base.x + basePose * 0.2;
-          chestNode.rotation.z = base.z + sway * 0.35;
+          spineNode.rotation.y = base.y + baseSway;
+          spineNode.rotation.z = base.z + baseSway;
         }
       }
 
       if (neckNode) {
         const base = baseRotations.get("neck");
         if (base) {
-          neckNode.rotation.x = base.x + neckDrift + headNod * 0.4;
+          neckNode.rotation.x = base.x + headNod * 0.4;
           neckNode.rotation.y = base.y + neckTwist + headShake * 0.4;
-          neckNode.rotation.z = base.z + sway * 0.2;
+          neckNode.rotation.z = base.z;
         }
       }
 
       if (headNode) {
         const base = baseRotations.get("head");
         if (base) {
-          headNode.rotation.x = base.x + headDrift + headNod;
+          headNode.rotation.x = base.x + headNod;
           headNode.rotation.y = base.y + headShake;
-          headNode.rotation.z = base.z + sway * 0.2;
-        }
-      }
-
-      if (leftShoulder) {
-        const base = baseRotations.get("leftShoulder");
-        if (base) {
-          leftShoulder.rotation.z = base.z + sway * 0.4 + shoulderPulse * 0.6;
-        }
-      }
-
-      if (rightShoulder) {
-        const base = baseRotations.get("rightShoulder");
-        if (base) {
-          rightShoulder.rotation.z = base.z - sway * 0.4 - shoulderPulse * 0.6;
-        }
-      }
-
-      if (leftUpperArm) {
-        const base = baseRotations.get("leftUpperArm");
-        if (base) {
-          leftUpperArm.rotation.z = base.z + armFloat * 0.35;
-          leftUpperArm.rotation.x = base.x + basePose * 0.1;
-        }
-      }
-
-      if (rightUpperArm) {
-        const base = baseRotations.get("rightUpperArm");
-        if (base) {
-          rightUpperArm.rotation.z = base.z - armFloat * 0.35;
-          rightUpperArm.rotation.x = base.x + basePose * 0.1;
-        }
-      }
-
-      if (leftLowerArm) {
-        const base = baseRotations.get("leftLowerArm");
-        if (base) {
-          leftLowerArm.rotation.x = base.x + forearmFloat * 0.25;
-        }
-      }
-
-      if (rightLowerArm) {
-        const base = baseRotations.get("rightLowerArm");
-        if (base) {
-          rightLowerArm.rotation.x = base.x + forearmFloat * 0.25;
+          headNode.rotation.z = base.z;
         }
       }
     };
