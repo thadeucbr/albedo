@@ -1,8 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader";
-import { mixamoVRMRigMap } from "../utils/mixamoVRMRigMap";
 
 const ALLOWED_MOODS = new Set(["neutral", "happy", "angry", "shy", "love"]);
 
@@ -15,8 +13,6 @@ export function useVRMAnimation(
   audioData?: string | null
 ): void {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const fbxMixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const fbxSceneRef = useRef<THREE.Group | null>(null);
   const isTalkingRef = useRef(isTalking);
   const moodRef = useRef(mood);
   const lastMoodRef = useRef<string | null>(null);
@@ -104,12 +100,43 @@ export function useVRMAnimation(
 
     mixerRef.current = new THREE.AnimationMixer(vrm.scene);
 
-    const loader = new FBXLoader();
-    loader.load("/animations/idle.fbx", (fbx) => {
-      fbxSceneRef.current = fbx.scene;
-      fbxMixerRef.current = new THREE.AnimationMixer(fbx.scene);
-      fbxMixerRef.current.clipAction(fbx.animations[0]).play();
-    });
+    const applySittingPose = (vrm: VRM) => {
+      const getBone = (name: string) => vrm.humanoid?.getNormalizedBoneNode(name as any);
+      
+      // 1. Abaixar o quadril (sentar na cadeira invisível)
+      const hips = getBone('hips');
+      if (hips) hips.position.y = -0.55;
+
+      // 2. Pernas (dobradas em 90 graus)
+      const leftUpLeg = getBone('leftUpperLeg');
+      const leftLeg = getBone('leftLowerLeg');
+      const rightUpLeg = getBone('rightUpperLeg');
+      const rightLeg = getBone('rightLowerLeg');
+      
+      if (leftUpLeg) leftUpLeg.rotation.x = 1.4; // Levanta a coxa
+      if (leftLeg) leftLeg.rotation.x = -1.4;    // Dobra o joelho
+      
+      if (rightUpLeg) rightUpLeg.rotation.x = 1.4;
+      if (rightLeg) rightLeg.rotation.x = -1.4;
+
+      // 3. Cruzar levemente as pernas (como na imagem de referência)
+      if (rightUpLeg) rightUpLeg.rotation.z = -0.15;
+      if (leftUpLeg) leftUpLeg.rotation.z = 0.15;
+
+      // 4. Braços relaxados (mão esquerda apoiada na perna, direita pendendo)
+      const leftArm = getBone('leftUpperArm');
+      const leftForeArm = getBone('leftLowerArm');
+      const rightArm = getBone('rightUpperArm');
+      const rightForeArm = getBone('rightLowerArm');
+
+      if (leftArm) { leftArm.rotation.z = 0.6; leftArm.rotation.x = 0.3; }
+      if (leftForeArm) leftForeArm.rotation.x = -0.5;
+
+      if (rightArm) { rightArm.rotation.z = -0.4; rightArm.rotation.x = 0.2; }
+      if (rightForeArm) rightForeArm.rotation.x = -0.3;
+    };
+
+    applySittingPose(vrm);
 
     const clock = new THREE.Clock();
     let frameId: number | null = null;
@@ -236,23 +263,9 @@ export function useVRMAnimation(
         manager.setValue("aa", currentMouthOpen * capMouth);
       }
 
-      fbxMixerRef.current?.update(delta);
-      if (fbxSceneRef.current && vrm) {
-        Object.keys(mixamoVRMRigMap).forEach((mixamoBoneName) => {
-          const vrmBoneName = mixamoVRMRigMap[mixamoBoneName];
-          
-          if (vrmBoneName === "hips" || vrmBoneName.includes("Leg") || vrmBoneName.includes("Foot")) {
-            return;
-          }
-
-          const fbxNode = fbxSceneRef.current!.getObjectByName(mixamoBoneName);
-          const vrmNode = vrm.humanoid?.getNormalizedBoneNode(vrmBoneName as any);
-          
-          if (fbxNode && vrmNode) {
-            vrmNode.quaternion.copy(fbxNode.quaternion);
-          }
-        });
-      }
+      const time = Date.now() * 0.001;
+      const chest = vrm.humanoid?.getNormalizedBoneNode('chest' as any);
+      if (chest) chest.rotation.x = Math.sin(time) * 0.02;
 
       mixerRef.current?.update(delta);
       vrm.update(delta);
