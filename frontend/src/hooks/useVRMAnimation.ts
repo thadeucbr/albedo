@@ -6,7 +6,12 @@ const ALLOWED_MOODS = new Set(["neutral", "happy", "angry", "shy", "love"]);
 
 const normalizeMood = (value: string) => (ALLOWED_MOODS.has(value) ? value : "neutral");
 
-export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: string): void {
+export function useVRMAnimation(
+  vrm: VRM | null,
+  isTalking: boolean,
+  mood: string,
+  audioData?: string | null
+): void {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const isTalkingRef = useRef(isTalking);
   const moodRef = useRef(mood);
@@ -14,6 +19,11 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
   const applyMoodRef = useRef<((value: string) => void) | null>(null);
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasTalkingRef = useRef(false);
+
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const isAudioTalkingRef = useRef(false);
 
   useEffect(() => {
     isTalkingRef.current = isTalking;
@@ -51,6 +61,37 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
       }
     };
   }, [isTalking]);
+
+  useEffect(() => {
+    if (!audioData) return;
+
+    if (!audioContextRef.current) {
+      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+
+    const audio = new Audio("data:audio/mp3;base64," + audioData);
+    audioElRef.current = audio;
+
+    const analyser = audioContextRef.current.createAnalyser();
+    analyser.smoothingTimeConstant = 0.8;
+    analyser.fftSize = 512;
+    analyserRef.current = analyser;
+
+    const source = audioContextRef.current.createMediaElementSource(audio);
+    source.connect(analyser);
+    analyser.connect(audioContextRef.current.destination);
+
+    audio.onplay = () => { isAudioTalkingRef.current = true; };
+    audio.onended = () => { isAudioTalkingRef.current = false; };
+
+    void audio.play();
+
+    return () => {
+      audio.pause();
+      source.disconnect();
+      analyser.disconnect();
+    };
+  }, [audioData]);
 
   useEffect(() => {
     if (!vrm?.humanoid) {
@@ -115,6 +156,7 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
     let frameId: number | null = null;
     let blinkUntil = 0;
     let nextBlinkTime = 2.5 + Math.random();
+    let currentMouthOpen = 0;
 
     const applyBlink = (value: number, baseBlink: number) => {
       const manager = vrm.expressionManager ?? vrm.blendShapeProxy;
@@ -232,7 +274,6 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
         rightLowerArm.rotation.x = (base?.x ?? rightLowerArm.rotation.x) + 0.2;
       }
 
-
       if (hipsNode) {
         const base = baseRotations.get("hips");
         if (base) {
@@ -269,26 +310,6 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
 
     };
 
-    const clearMouthBlendshapes = () => {
-      const manager = vrm.expressionManager ?? vrm.blendShapeProxy;
-      if (!manager || !("setValue" in manager)) {
-        return;
-      }
-
-      manager.setValue("aa", 0.0);
-    };
-
-    const applyTalkingBlendshapes = (elapsed: number, currentMood: string) => {
-      const manager = vrm.expressionManager ?? vrm.blendShapeProxy;
-      if (!manager || !("setValue" in manager)) {
-        return;
-      }
-
-      const mouthOpen = (Math.sin(elapsed * 15) + 1) / 2;
-      const capMouth = ["happy", "love", "shy"].includes(currentMood) ? 0.5 : 1;
-      manager.setValue("aa", mouthOpen * capMouth);
-    };
-
     const animate = () => {
       const delta = clock.getDelta();
       const elapsed = clock.getElapsedTime();
@@ -307,10 +328,27 @@ export function useVRMAnimation(vrm: VRM | null, isTalking: boolean, mood: strin
         currentMood === "shy" ? 0.35 : currentMood === "angry" ? 0.2 : 0;
       applyBlink(blinkValue, baseBlink);
 
-      if (isTalkingRef.current) {
-        applyTalkingBlendshapes(elapsed, currentMood);
+      // Real-time audio lip-sync with Lerp physics
+      if (isAudioTalkingRef.current && analyserRef.current) {
+        const analyser = analyserRef.current;
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(dataArray);
+
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const averageVolume = sum / dataArray.length;
+        const targetOpen = Math.min(1.0, averageVolume / 30.0);
+        currentMouthOpen += (targetOpen - currentMouthOpen) * 0.15;
       } else {
-        clearMouthBlendshapes();
+        currentMouthOpen += (0.0 - currentMouthOpen) * 0.15;
+      }
+
+      const manager = vrm.expressionManager ?? vrm.blendShapeProxy;
+      if (manager && "setValue" in manager) {
+        const capMouth = ["happy", "love", "shy"].includes(currentMood) ? 0.5 : 1;
+        manager.setValue("aa", currentMouthOpen * capMouth);
       }
 
       mixerRef.current?.update(delta);

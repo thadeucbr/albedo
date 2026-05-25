@@ -9,15 +9,14 @@ import { useVRMAnimation } from "../hooks/useVRMAnimation";
 type Avatar3DProps = {
   isTalking?: boolean;
   mood?: string;
+  audioData?: string | null;
 };
 
-const FINGER_NAMES = ["Thumb", "Index", "Middle", "Ring", "Little"];
-
-export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps) {
+export function Avatar3D({ isTalking = false, mood = "neutral", audioData }: Avatar3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [currentVrm, setCurrentVrm] = useState<VRM | null>(null);
 
-  useVRMAnimation(currentVrm, isTalking, mood);
+  useVRMAnimation(currentVrm, isTalking, mood, audioData);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -56,6 +55,7 @@ export function Avatar3D({ isTalking = false, mood = "neutral" }: Avatar3DProps)
 
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
+    
     loader.load(
       "/models/albedo.vrm",
       (gltf) => {

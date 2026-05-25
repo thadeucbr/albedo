@@ -11,9 +11,10 @@ type ChatMessage = {
 
 type ChatProps = {
   onTalkingStateChange?: (isTalking: boolean, mood?: string) => void;
+  setAudioData?: (data: string | null) => void;
 };
 
-export function Chat({ onTalkingStateChange }: ChatProps) {
+export function Chat({ onTalkingStateChange, setAudioData }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -95,24 +96,13 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
       }
 
       if (audioBase64) {
-        const audio = new Audio(`data:audio/mp3;base64,${audioBase64}`);
-        audioRef.current = audio;
-        isAudioSyncRef.current = true;
-        audio.onplay = () => onTalkingStateChange?.(true, mood);
-        audio.onended = () => {
-          onTalkingStateChange?.(false);
-          isAudioSyncRef.current = false;
-        };
-        void audio.play();
-      } else {
-        isAudioSyncRef.current = false;
+        setAudioData?.(audioBase64);
       }
+      isAudioSyncRef.current = false;
 
       const characters = reply.split("");
       let index = 0;
-      if (!audioBase64) {
-        onTalkingStateChange?.(true, mood);
-      }
+      onTalkingStateChange?.(true, mood);
       typingRef.current.messageId = albedoId;
       typingRef.current.timer = setInterval(() => {
         index += 1;
