@@ -17,6 +17,7 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const typingRef = useRef<{
     timer: ReturnType<typeof setInterval> | null;
     messageId: string | null;
@@ -35,6 +36,12 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isLoading) {
+      inputRef.current?.focus();
+    }
+  }, [isLoading]);
 
   const stopTypewriter = () => {
     if (typingRef.current.timer) {
@@ -131,6 +138,7 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
 
         <form onSubmit={handleSubmit} className="mt-4 flex items-center gap-3">
           <input
+            ref={inputRef}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder="Fale com sua guardia..."
