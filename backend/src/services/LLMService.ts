@@ -1,3 +1,4 @@
+import OpenAI from "openai";
 import { ILLMProvider, LLMMessage } from "../types/llm";
 
 const BASE_SYSTEM_PROMPT =
@@ -6,6 +7,7 @@ const BASE_SYSTEM_PROMPT =
 type LLMJsonResponse = {
   reply: string;
   mood: string;
+  audioBase64?: string;
 };
 
 const ALLOWED_MOODS = new Set(["neutral", "happy", "angry", "shy", "love"]);
@@ -49,10 +51,34 @@ const parseLLMJson = (raw: string): LLMJsonResponse => {
 };
 
 export class LLMService {
-  constructor(private readonly provider: ILLMProvider) {}
+  private readonly ttsClient: OpenAI | null;
+
+  constructor(private readonly provider: ILLMProvider) {
+    const apiKey = process.env.OPENAI_API_KEY;
+    this.ttsClient = apiKey ? new OpenAI({ apiKey }) : null;
+  }
 
   async askAlbedo(messages: LLMMessage[]): Promise<LLMJsonResponse> {
     const response = await this.provider.generateResponse(messages, BASE_SYSTEM_PROMPT);
-    return parseLLMJson(response);
+    const parsed = parseLLMJson(response);
+
+    if (!this.ttsClient) {
+      return parsed;
+    }
+
+    try {
+      const mp3 = await this.ttsClient.audio.speech.create({
+        model: "tts-1",
+        voice: "nova",
+        input: parsed.reply,
+      });
+      const buffer = Buffer.from(await mp3.arrayBuffer());
+      const audioBase64 = buffer.toString("base64");
+
+      return { ...parsed, audioBase64 };
+    } catch (error) {
+      console.error("Failed to generate TTS audio", error);
+      return parsed;
+    }
   }
 }

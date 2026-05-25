@@ -1,6 +1,7 @@
 export type ChatApiResponse = {
   reply?: string;
   mood?: string;
+  audioBase64?: string;
   error?: string;
 };
 
@@ -12,11 +13,12 @@ export type ChatMessagePayload = {
 export type ChatApiResult = {
   reply: string;
   mood: string;
+  audioBase64?: string;
 };
 
 export async function sendMessageToAlbedo(
   messages: ChatMessagePayload[]
-): Promise<{ reply: string; mood: string }> {
+): Promise<{ reply: string; mood: string; audioBase64?: string }> {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error("Messages array is empty");
   }
@@ -48,5 +50,6 @@ export async function sendMessageToAlbedo(
   return {
     reply: data.reply,
     mood: data.mood ?? "neutral",
+    audioBase64: data.audioBase64,
   };
 }

@@ -18,6 +18,8 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const isAudioSyncRef = useRef(false);
   const typingRef = useRef<{
     timer: ReturnType<typeof setInterval> | null;
     messageId: string | null;
@@ -50,7 +52,9 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
     }
     if (typingRef.current.messageId) {
       typingRef.current.messageId = null;
-      onTalkingStateChange?.(false);
+      if (!isAudioSyncRef.current) {
+        onTalkingStateChange?.(false);
+      }
     }
   };
 
@@ -78,16 +82,37 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
 
     try {
       const payload = nextHistory.map(({ role, content }) => ({ role, content }));
-      const { reply, mood } = await sendMessageToAlbedo(payload);
+      const { reply, mood, audioBase64 } = await sendMessageToAlbedo(payload);
       const albedoId = createMessageId();
       setMessages((prev) => [
         ...prev,
         { id: albedoId, role: "albedo", content: "" }
       ]);
 
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+
+      if (audioBase64) {
+        const audio = new Audio(`data:audio/mp3;base64,${audioBase64}`);
+        audioRef.current = audio;
+        isAudioSyncRef.current = true;
+        audio.onplay = () => onTalkingStateChange?.(true, mood);
+        audio.onended = () => {
+          onTalkingStateChange?.(false);
+          isAudioSyncRef.current = false;
+        };
+        void audio.play();
+      } else {
+        isAudioSyncRef.current = false;
+      }
+
       const characters = reply.split("");
       let index = 0;
-      onTalkingStateChange?.(true, mood);
+      if (!audioBase64) {
+        onTalkingStateChange?.(true, mood);
+      }
       typingRef.current.messageId = albedoId;
       typingRef.current.timer = setInterval(() => {
         index += 1;
