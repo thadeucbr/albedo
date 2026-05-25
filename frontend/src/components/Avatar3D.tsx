@@ -36,19 +36,27 @@ export function Avatar3D({ isTalking = false, mood = "neutral", audioData }: Ava
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
 
-    const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x2b2b2b, 1.1);
-    hemisphereLight.position.set(0, 1, 0);
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.25);
-    directionalLight.position.set(1.6, 2.3, 2.2);
-    directionalLight.target.position.set(0, 1.25, 0);
-    const rimLight = new THREE.DirectionalLight(0xbac7ff, 0.55);
-    rimLight.position.set(-1.6, 2.1, -1.4);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    
+    const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.5);
+    keyLight.position.set(2, 2, 2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    
+    const rimLight = new THREE.DirectionalLight(0xaabbff, 2.0);
+    rimLight.position.set(-2, 3, -3);
     rimLight.target.position.set(0, 1.2, 0);
+    
     scene.add(
-      hemisphereLight,
-      directionalLight,
-      directionalLight.target,
+      ambientLight,
+      keyLight,
+      keyLight.target,
       rimLight,
       rimLight.target
     );
