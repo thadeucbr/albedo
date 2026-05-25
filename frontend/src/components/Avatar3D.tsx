@@ -38,18 +38,18 @@ export function Avatar3D({ isTalking = false, mood = "neutral", audioData }: Ava
     renderer.setClearColor(0x000000, 0);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
     
-    const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.5);
+    const keyLight = new THREE.DirectionalLight(0xfff5e6, 0.5);
     keyLight.position.set(2, 2, 2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 2048;
     keyLight.shadow.mapSize.height = 2048;
     
-    const rimLight = new THREE.DirectionalLight(0xaabbff, 2.0);
+    const rimLight = new THREE.DirectionalLight(0xaabbff, 0.4);
     rimLight.position.set(-2, 3, -3);
     rimLight.target.position.set(0, 1.2, 0);
     
