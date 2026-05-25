@@ -100,14 +100,22 @@ export function useVRMAnimation(
 
     mixerRef.current = new THREE.AnimationMixer(vrm.scene);
 
-    const applyAPose = () => {
+    const applyStableAPose = (vrm: VRM) => {
       const leftArm = vrm.humanoid?.getNormalizedBoneNode('leftUpperArm' as any);
       const rightArm = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm' as any);
-      if (leftArm) leftArm.rotation.z = 1.1; // Abaixa o braço esquerdo
-      if (rightArm) rightArm.rotation.z = -1.1; // Abaixa o braço direito
+      
+      // Zerar rotações existentes para evitar acúmulo
+      if (leftArm) {
+        leftArm.rotation.set(0, 0, 0); 
+        leftArm.rotation.z = 0.5; // Ajuste fino para A-Pose
+      }
+      if (rightArm) {
+        rightArm.rotation.set(0, 0, 0);
+        rightArm.rotation.z = -0.5; 
+      }
     };
 
-    applyAPose();
+    applyStableAPose(vrm);
 
     const clock = new THREE.Clock();
     let frameId: number | null = null;
