@@ -17,8 +17,8 @@ export function Avatar3D() {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(0, 1.4, 2.4);
-    camera.lookAt(0, 1.3, 0);
+    camera.position.set(0, 1.55, 2.05);
+    camera.lookAt(0, 1.45, 0);
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -36,6 +36,7 @@ export function Avatar3D() {
     scene.add(hemisphereLight, directionalLight, directionalLight.target);
 
     let currentVrm: VRM | null = null;
+    const baseRotations = new Map<string, THREE.Euler>();
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
     loader.load(
@@ -45,6 +46,20 @@ export function Avatar3D() {
         VRMUtils.rotateVRM0(vrm);
         scene.add(vrm.scene);
         currentVrm = vrm;
+
+        const captureBase = (name: string) => {
+          const node = vrm.humanoid?.getNormalizedBoneNode(name);
+          if (node) {
+            baseRotations.set(name, node.rotation.clone());
+          }
+        };
+
+        captureBase("chest");
+        captureBase("upperChest");
+        captureBase("neck");
+        captureBase("hips");
+        captureBase("leftShoulder");
+        captureBase("rightShoulder");
       },
       undefined,
       (error) => {
@@ -65,9 +80,84 @@ export function Avatar3D() {
     window.addEventListener("resize", resizeRenderer);
 
     const clock = new THREE.Clock();
+    let blinkUntil = 0;
+    let nextBlinkTime = 2.5 + Math.random();
+
+    const applyBlink = (value: number) => {
+      const manager = currentVrm?.expressionManager ?? currentVrm?.blendShapeProxy;
+      if (!manager || !("setValue" in manager)) {
+        return;
+      }
+
+      manager.setValue("blink", value);
+      manager.setValue("blink_l", value);
+      manager.setValue("blink_r", value);
+      manager.setValue("Blink", value);
+    };
+
+    const applyIdlePose = (elapsed: number) => {
+      if (!currentVrm?.humanoid) {
+        return;
+      }
+
+      const chestNode =
+        currentVrm.humanoid.getNormalizedBoneNode("chest") ??
+        currentVrm.humanoid.getNormalizedBoneNode("upperChest") ??
+        currentVrm.humanoid.getNormalizedBoneNode("neck");
+      const hipsNode = currentVrm.humanoid.getNormalizedBoneNode("hips");
+      const leftShoulder = currentVrm.humanoid.getNormalizedBoneNode("leftShoulder");
+      const rightShoulder = currentVrm.humanoid.getNormalizedBoneNode("rightShoulder");
+
+      const breath = Math.sin(elapsed * 0.8) * 0.04;
+      const sway = Math.sin(elapsed * 0.6 + 1.4) * 0.02;
+      const counterSway = Math.cos(elapsed * 0.6) * 0.015;
+
+      if (chestNode) {
+        const base =
+          baseRotations.get("chest") ??
+          baseRotations.get("upperChest") ??
+          baseRotations.get("neck");
+        if (base) {
+          chestNode.rotation.x = base.x + breath;
+          chestNode.rotation.z = base.z + sway;
+        }
+      }
+
+      if (hipsNode) {
+        const base = baseRotations.get("hips");
+        if (base) {
+          hipsNode.rotation.y = base.y + counterSway;
+        }
+      }
+
+      if (leftShoulder) {
+        const base = baseRotations.get("leftShoulder");
+        if (base) {
+          leftShoulder.rotation.z = base.z + sway * 0.6;
+        }
+      }
+
+      if (rightShoulder) {
+        const base = baseRotations.get("rightShoulder");
+        if (base) {
+          rightShoulder.rotation.z = base.z - sway * 0.6;
+        }
+      }
+    };
+
     const animate = () => {
       const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
       if (currentVrm) {
+        applyIdlePose(elapsed);
+
+        if (elapsed >= nextBlinkTime) {
+          blinkUntil = elapsed + 0.12;
+          nextBlinkTime = elapsed + 3 + Math.random();
+        }
+
+        const blinkValue = elapsed <= blinkUntil ? 1 : 0;
+        applyBlink(blinkValue);
         currentVrm.update(delta);
       }
       renderer.render(scene, camera);
