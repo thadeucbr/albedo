@@ -15,6 +15,8 @@ export function useVRMAnimation(
   audioData?: string | null
 ): void {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const fbxMixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const fbxSceneRef = useRef<THREE.Group | null>(null);
   const isTalkingRef = useRef(isTalking);
   const moodRef = useRef(mood);
   const lastMoodRef = useRef<string | null>(null);
