@@ -5,9 +5,19 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { VRM, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
-export function Avatar3D() {
+type Avatar3DProps = {
+  isTalking?: boolean;
+};
+
+export function Avatar3D({ isTalking = false }: Avatar3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number | null>(null);
+  const isTalkingRef = useRef(false);
+  const wasTalkingRef = useRef(false);
+
+  useEffect(() => {
+    isTalkingRef.current = isTalking;
+  }, [isTalking]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -145,6 +155,48 @@ export function Avatar3D() {
       }
     };
 
+    const setMouthBlendshapes = (values: Record<string, number>) => {
+      const manager = currentVrm?.expressionManager ?? currentVrm?.blendShapeProxy;
+      if (!manager || !("setValue" in manager)) {
+        return;
+      }
+
+      Object.entries(values).forEach(([key, value]) => {
+        manager.setValue(key, value);
+      });
+    };
+
+    const clearMouthBlendshapes = () => {
+      setMouthBlendshapes({
+        aa: 0.0,
+        ee: 0.0,
+        ih: 0.0,
+        oh: 0.0,
+        ou: 0.0,
+        A: 0.0,
+        E: 0.0,
+        I: 0.0,
+        O: 0.0,
+        U: 0.0
+      });
+    };
+
+    const applyTalkingBlendshapes = (elapsed: number) => {
+      const mouthShapes = ["aa", "ee", "ih", "oh", "ou"] as const;
+      const index = Math.floor(elapsed * 18) % mouthShapes.length;
+      const intensity = 0.2 + Math.abs(Math.sin(elapsed * 14)) * 0.7;
+      const values: Record<string, number> = {
+        aa: 0.0,
+        ee: 0.0,
+        ih: 0.0,
+        oh: 0.0,
+        ou: 0.0
+      };
+
+      values[mouthShapes[index]] = intensity;
+      setMouthBlendshapes(values);
+    };
+
     const animate = () => {
       const delta = clock.getDelta();
       const elapsed = clock.getElapsedTime();
@@ -158,6 +210,14 @@ export function Avatar3D() {
 
         const blinkValue = elapsed <= blinkUntil ? 1 : 0;
         applyBlink(blinkValue);
+
+        if (isTalkingRef.current) {
+          applyTalkingBlendshapes(elapsed);
+          wasTalkingRef.current = true;
+        } else if (wasTalkingRef.current) {
+          clearMouthBlendshapes();
+          wasTalkingRef.current = false;
+        }
         currentVrm.update(delta);
       }
       renderer.render(scene, camera);

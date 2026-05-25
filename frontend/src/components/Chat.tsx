@@ -4,19 +4,53 @@ import { useEffect, useRef, useState } from "react";
 import { sendMessageToAlbedo } from "../services/api";
 
 type ChatMessage = {
+  id: string;
   role: "user" | "albedo";
   content: string;
 };
 
-export function Chat() {
+type ChatProps = {
+  onTalkingStateChange?: (isTalking: boolean) => void;
+};
+
+export function Chat({ onTalkingStateChange }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const typingRef = useRef<{
+    timer: ReturnType<typeof setInterval> | null;
+    messageId: string | null;
+  }>({ timer: null, messageId: null });
+  const messageIdRef = useRef(0);
+
+  const createMessageId = () => {
+    messageIdRef.current += 1;
+    return `msg-${messageIdRef.current}`;
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    return () => {
+      if (typingRef.current.timer) {
+        clearInterval(typingRef.current.timer);
+      }
+    };
+  }, []);
+
+  const stopTypewriter = () => {
+    if (typingRef.current.timer) {
+      clearInterval(typingRef.current.timer);
+      typingRef.current.timer = null;
+    }
+    if (typingRef.current.messageId) {
+      typingRef.current.messageId = null;
+      onTalkingStateChange?.(false);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -25,18 +59,46 @@ export function Chat() {
       return;
     }
 
-    setMessages((prev) => [...prev, { role: "user", content: trimmed }]);
+    stopTypewriter();
+
+    setMessages((prev) => [
+      ...prev,
+      { id: createMessageId(), role: "user", content: trimmed }
+    ]);
     setInput("");
     setIsLoading(true);
 
     try {
       const reply = await sendMessageToAlbedo(trimmed);
-      setMessages((prev) => [...prev, { role: "albedo", content: reply }]);
+      const albedoId = createMessageId();
+      setMessages((prev) => [
+        ...prev,
+        { id: albedoId, role: "albedo", content: "" }
+      ]);
+
+      const characters = reply.split("");
+      let index = 0;
+      onTalkingStateChange?.(true);
+      typingRef.current.messageId = albedoId;
+      typingRef.current.timer = setInterval(() => {
+        index += 1;
+        setMessages((prev) =>
+          prev.map((message) =>
+            message.id === albedoId
+              ? { ...message, content: characters.slice(0, index).join("") }
+              : message
+          )
+        );
+
+        if (index >= characters.length) {
+          stopTypewriter();
+        }
+      }, 25);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unexpected error";
       setMessages((prev) => [
         ...prev,
-        { role: "albedo", content: `Erro: ${message}` }
+        { id: createMessageId(), role: "albedo", content: `Erro: ${message}` }
       ]);
     } finally {
       setIsLoading(false);
@@ -66,11 +128,11 @@ export function Chat() {
               Saude a guardia suprema de Nazarick.
             </p>
           ) : (
-            messages.map((message, index) => {
+            messages.map((message) => {
               const isUser = message.role === "user";
               return (
                 <div
-                  key={`${message.role}-${index}`}
+                  key={message.id}
                   className={`flex ${isUser ? "justify-end" : "justify-start"}`}
                 >
                   <div
