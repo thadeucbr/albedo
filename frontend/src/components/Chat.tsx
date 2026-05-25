@@ -17,7 +17,6 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingRef = useRef<{
     timer: ReturnType<typeof setInterval> | null;
     messageId: string | null;
@@ -28,10 +27,6 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
     messageIdRef.current += 1;
     return `msg-${messageIdRef.current}`;
   };
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
   useEffect(() => {
     return () => {
@@ -51,6 +46,8 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
       onTalkingStateChange?.(false);
     }
   };
+
+  const latestAlbedoMessage = [...messages].reverse().find((message) => message.role === "albedo");
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -111,71 +108,44 @@ export function Chat({ onTalkingStateChange }: ChatProps) {
   };
 
   return (
-    <section className="mx-auto flex h-[75vh] w-full max-w-4xl flex-col rounded-3xl border border-white/10 bg-gray-900 shadow-[0_25px_60px_rgba(0,0,0,0.55)]">
-      <header className="flex items-center justify-between border-b border-white/10 px-6 py-5">
-        <div>
-          <p className="text-xs uppercase tracking-[0.35em] text-amber-300/70">
+    <section className="w-full max-w-3xl">
+      <div className="rounded-2xl border border-gray-700/70 bg-gray-900/80 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop-blur-md">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-xs uppercase tracking-[0.45em] text-amber-300/80 font-['Cinzel']">
+            Albedo
+          </span>
+          <span className="rounded-full border border-amber-400/40 bg-black/30 px-3 py-1 text-[10px] uppercase tracking-[0.3em] text-amber-200">
             Nazarick
-          </p>
-          <h1 className="text-2xl font-semibold text-white">
-            Albedo Chat
-          </h1>
+          </span>
         </div>
-        <span className="rounded-full border border-amber-400/40 bg-black/30 px-3 py-1 text-xs text-amber-200">
-          Online
-        </span>
-      </header>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
-        <div className="space-y-4">
-          {messages.length === 0 ? (
-            <p className="text-sm text-zinc-400">
-              Saude a guardia suprema de Nazarick.
-            </p>
+        <div className="min-h-[96px] text-base leading-relaxed text-zinc-100 font-['Cormorant_Garamond']">
+          {isLoading && !latestAlbedoMessage?.content ? (
+            <p className="text-zinc-400">...</p>
+          ) : latestAlbedoMessage?.content ? (
+            <p>{latestAlbedoMessage.content}</p>
           ) : (
-            messages.map((message) => {
-              const isUser = message.role === "user";
-              return (
-                <div
-                  key={message.id}
-                  className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-md ${
-                      isUser
-                        ? "bg-amber-700/80 text-white"
-                        : "border border-amber-500/20 bg-gray-800 text-white"
-                    }`}
-                  >
-                    {message.content}
-                  </div>
-                </div>
-              );
-            })
+            <p className="text-zinc-400">Saude a guardia suprema de Nazarick.</p>
           )}
-          <div ref={bottomRef} />
         </div>
-      </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="flex gap-3 border-t border-white/10 bg-gray-950/70 px-6 py-4"
-      >
-        <input
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder="Envie sua mensagem..."
-          disabled={isLoading}
-          className="flex-1 rounded-2xl border border-white/10 bg-gray-900 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="rounded-2xl bg-amber-500 px-5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isLoading ? "Conectando..." : "Enviar"}
-        </button>
-      </form>
+        <form onSubmit={handleSubmit} className="mt-4 flex items-center gap-3">
+          <input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="Fale com sua guardia..."
+            disabled={isLoading}
+            className="flex-1 border-b border-amber-500/30 bg-transparent px-1 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="rounded-full border border-amber-400/40 bg-amber-400/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.25em] text-black transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isLoading ? "Canalizando" : "Enviar"}
+          </button>
+        </form>
+      </div>
     </section>
   );
 }

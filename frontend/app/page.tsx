@@ -9,21 +9,19 @@ export default function HomePage() {
   const [albedoMood, setAlbedoMood] = useState("neutral");
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-black via-zinc-950 to-zinc-900 text-white">
-      <div className="mx-auto grid min-h-screen w-full max-w-7xl grid-cols-1 gap-6 px-6 py-8 lg:grid-cols-[1.6fr_1fr]">
-        <section className="relative min-h-[60vh] overflow-hidden rounded-3xl border border-white/10 bg-black/50 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
-          <Avatar3D isTalking={isAlbedoTalking} mood={albedoMood} />
-        </section>
-        <div className="flex items-center justify-center">
-          <Chat
-            onTalkingStateChange={(isTalking, currentMood) => {
-              setIsAlbedoTalking(isTalking);
-              if (currentMood) {
-                setAlbedoMood(currentMood);
-              }
-            }}
-          />
-        </div>
+    <main className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,_rgba(208,188,255,0.12),_rgba(0,0,0,0.9)_55%)] text-white">
+      <div className="absolute inset-0 z-0">
+        <Avatar3D isTalking={isAlbedoTalking} mood={albedoMood} />
+      </div>
+      <div className="relative z-10 flex min-h-screen items-end justify-center px-6 pb-10 pt-20">
+        <Chat
+          onTalkingStateChange={(isTalking, currentMood) => {
+            setIsAlbedoTalking(isTalking);
+            if (currentMood) {
+              setAlbedoMood(currentMood);
+            }
+          }}
+        />
       </div>
     </main>
   );
