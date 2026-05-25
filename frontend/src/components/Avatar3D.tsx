@@ -135,18 +135,25 @@ export function Avatar3D({ isTalking = false }: Avatar3DProps) {
       const leftUpperArm = currentVrm.humanoid.getNormalizedBoneNode("leftUpperArm");
       const rightUpperArm = currentVrm.humanoid.getNormalizedBoneNode("rightUpperArm");
 
-      const baseSway = Math.sin(time * 0.5) * 0.02;
-      const armFloat = Math.sin(time) * 0.05;
+      const breatheWave = Math.sin(time * 0.5);
+      const heartWave = Math.sin(time * 2) * breatheWave;
+      const baseSway = breatheWave * 0.01;
+      const armFloatZ = heartWave * 0.005;
+      const armFloatX = breatheWave * 0.01;
       const headNod = talking ? Math.sin(time * 6.5) * 0.08 : 0;
       const headShake = talking ? Math.sin(time * 9.2 + 1.1) * 0.05 : 0;
       const neckTwist = talking ? Math.sin(time * 7.8 + 0.3) * 0.04 : 0;
 
       if (leftUpperArm) {
-        leftUpperArm.rotation.z = -1.2 + armFloat;
+        const base = baseRotations.get("leftUpperArm");
+        leftUpperArm.rotation.z = -1.2 + armFloatZ;
+        leftUpperArm.rotation.x = (base?.x ?? leftUpperArm.rotation.x) + armFloatX;
       }
 
       if (rightUpperArm) {
-        rightUpperArm.rotation.z = 1.2 + armFloat;
+        const base = baseRotations.get("rightUpperArm");
+        rightUpperArm.rotation.z = 1.2 + armFloatZ;
+        rightUpperArm.rotation.x = (base?.x ?? rightUpperArm.rotation.x) + armFloatX;
       }
 
       if (hipsNode) {
