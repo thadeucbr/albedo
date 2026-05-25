@@ -339,7 +339,12 @@ export function useVRMAnimation(
           sum += dataArray[i];
         }
         const averageVolume = sum / dataArray.length;
-        const targetOpen = Math.min(1.0, averageVolume / 30.0);
+        
+        let targetOpen = 0;
+        if (averageVolume > 3.0) {
+          targetOpen = Math.min(0.7, averageVolume / 35.0);
+        }
+        
         currentMouthOpen += (targetOpen - currentMouthOpen) * 0.15;
       } else {
         currentMouthOpen += (0.0 - currentMouthOpen) * 0.15;
