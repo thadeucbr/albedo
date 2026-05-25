@@ -106,30 +106,9 @@ export function useVRMAnimation(
 
     const loader = new FBXLoader();
     loader.load("/animations/idle.fbx", (fbx) => {
-      const clip = fbx.animations[0];
-      const tracks: THREE.KeyframeTrack[] = [];
-
-      clip.tracks.forEach((track) => {
-        const trackSplitted = track.name.split(".");
-        const mixamoBoneName = trackSplitted[0];
-        const vrmBoneName = mixamoVRMRigMap[mixamoBoneName];
-
-        if (vrmBoneName) {
-          const node = vrm.humanoid?.getNormalizedBoneNode(vrmBoneName as any);
-          if (node) {
-            track.name = node.name + "." + trackSplitted[1];
-
-            if (vrmBoneName === "hips" && track.name.endsWith(".position")) {
-              // Ignore hips position to prevent sinking
-            } else {
-              tracks.push(track);
-            }
-          }
-        }
-      });
-
-      const retargetedClip = new THREE.AnimationClip(clip.name, clip.duration, tracks);
-      mixerRef.current?.clipAction(retargetedClip).play();
+      fbxSceneRef.current = fbx.scene;
+      fbxMixerRef.current = new THREE.AnimationMixer(fbx.scene);
+      fbxMixerRef.current.clipAction(fbx.animations[0]).play();
     });
 
     const clock = new THREE.Clock();
@@ -261,6 +240,11 @@ export function useVRMAnimation(
       if (fbxSceneRef.current && vrm) {
         Object.keys(mixamoVRMRigMap).forEach((mixamoBoneName) => {
           const vrmBoneName = mixamoVRMRigMap[mixamoBoneName];
+          
+          if (vrmBoneName === "hips" || vrmBoneName.includes("Leg") || vrmBoneName.includes("Foot")) {
+            return;
+          }
+
           const fbxNode = fbxSceneRef.current!.getObjectByName(mixamoBoneName);
           const vrmNode = vrm.humanoid?.getNormalizedBoneNode(vrmBoneName as any);
           
